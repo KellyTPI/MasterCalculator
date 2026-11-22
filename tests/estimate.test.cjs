@@ -1,15 +1,7 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const vm = require('node:vm');
+const app = require('../assets/estimate-model.js');
 
-// Exercise the same self-contained script that runs when the estimator opens offline.
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  .find(([, source]) => source.includes('function calculateEstimate('))[1];
-const app = vm.createContext({ window: { addEventListener() {} } });
-vm.runInContext(script, app);
 const [sample, caliwag] = app.buildSampleSavedJobs();
 const cents = amount => Math.round(amount * 100);
 

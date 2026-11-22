@@ -14,7 +14,11 @@ Top Priority, Inc. uses this calculator to prepare a Costco member’s counterto
 
 New estimates use the November 2026 installed rates of **$130, $150, $175 and $205 per square foot** for Tiers 1 through 4. Estimates reopened from the original calculator keep their original pricing schedule and waterfall allowance.
 
-For demolition, **Sync to Counter SF** copies the countertop area into the selected demolition line. New estimates round up to the next whole square foot. Original estimates round to the nearest whole square foot. For example, 11.2 SF becomes 12 SF on a new job and 11 SF on an original job. An exact 11 SF stays 11 on both. Sync again after changing the counter measurements.
+**Costco Program Rates** is the default add-on price list for a new estimate. **40% Margin Target Rates** selects an alternative list of preset add-on prices. Check the resulting job margin in **3. COGS Audit** after entering the actual costs and discount.
+
+For demolition, mark the counter pieces being removed with **Include in demolition sync**, then choose **Sync to Counter SF** on the applicable demolition line. New counters, islands and vanities start checked. A new waterfall leg starts unchecked. For example, installing a 17 SF counter and a 7 SF waterfall leg bills 24 SF of stone. Removing only the existing 17 SF counter gives **17 SF of stone demolition at $357**. For a partial removal or several demolition materials, enter the actual SF on each demolition line.
+
+Sync again after changing measurements or checkboxes. A saved demolition quantity stays at its quoted value until you edit it or choose Sync. Review the checkboxes on older jobs, especially if you renamed a waterfall leg. New estimates round synced demolition up to the next whole SF. Original estimates round to the nearest whole SF. For example, 11.2 SF becomes 12 SF on a new job and 11 SF on an original job.
 
 ## Review an estimate in the office
 
@@ -44,13 +48,21 @@ The current view stays open while you replace a number. If the entry is incomple
 | **Print the office record** | **80/20 Split → Print Office Record / PDF** includes the quote, settlement and internal cost audit. |
 | **Reopen an editable PDF** | **Field Quote → Save Editable PDF**. In **Saved Jobs**, choose **Open Estimate PDF** to reopen the draft. This file contains internal costs. |
 | **Move one job to another device** | **Saved Jobs → Save Current Estimate (.json)**, then **Open Estimate (.json)** on the other device. Choose **Save Job** there to keep it. Single-job files from the November standalone calculator also open here. |
-| **Back up the whole saved list** | **Saved Jobs → Export Backup (.json)**. **Import Backup (.json)** adds jobs and updates matching job IDs. If a record fails validation, the message gives its position in the backup and the existing list is preserved. Keep editable files and backups with office records. |
+| **Back up the whole saved list** | **Saved Jobs → Export Backup (.json)**. **Import Backup (.json)** adds jobs and updates matching job IDs. If the same ID appears twice within a backup, the import stops and identifies both record positions. A failed validation preserves the existing list. Keep editable files and backups with office records. |
 
-The quote and the saved-job viewer show the applied discount. A percentage discount is capped at 100%, and a fixed discount is capped at the pre-discount subtotal.
+When you select **Fixed amount** or **Percentage**, enter the discount in the selected unit. Changing units clears the amount and pauses saving and sharing until you enter a value. Choose **None** to remove the discount. The quote and saved-job viewer show the applied discount, capped at 100% or the pre-discount subtotal.
 
 If you save and the job has changed in another tab or through a backup import, choose **Reload saved version** to use the newer record, **Save draft as a copy** to keep both, or **Keep editing** to return to your draft. If the saved job was deleted, you can still save your draft as a copy.
 
-Existing saved jobs carry forward automatically in the same browser. When updating a downloaded copy, save any open jobs in the old copy and reopen the updated calculator before continuing. The live site and a downloaded copy have separate browser storage. To move jobs between them, use an estimate JSON file or a backup. If **Save Job** reports a storage error, keep the draft open and choose **Saved Jobs → Save Current Estimate (.json)** to download it.
+**Duplicate** copies the latest saved version. If a job changes after you open the saved list, **Delete** refreshes its card. Review the updated job before choosing Delete again.
+
+### Update a downloaded copy
+
+1. Save your open drafts in the old calculator. Choose **Saved Jobs → Export Backup (.json)** and keep the downloaded backup.
+2. Close every tab running the old copy before editing or saving in the updated calculator.
+3. Extract the updated ZIP and open its `index.html`. Check the saved-job count and open the most recently edited job. If jobs are missing, use **Saved Jobs → Import Backup (.json)** with the backup from step 1.
+
+The live site and a downloaded copy have separate browser storage. Use a single estimate JSON file or a backup to move jobs between them. If **Save Job** reports a storage error, keep the draft open and use **Saved Jobs → Save Current Estimate (.json)**. If the older browser list is unreadable, importing a valid backup restores its jobs and preserves the older data. If browser storage itself is unavailable, open the calculator in a fresh browser profile, import your backup, and reopen any draft you exported separately.
 
 ## Working on the estimator
 
@@ -96,7 +108,8 @@ For changes to saved data or printed output, reopen an older estimate and inspec
 
 | Source | Where to look |
 | --- | --- |
-| [Estimator](index.html) | Interface, pricing schedules, saved-job handling and `calculateEstimate`. |
+| [Estimator](index.html) | Field and office interface, saved-job storage, printing and clipboard actions. |
+| [Estimate model](assets/estimate-model.js) | Pricing catalog, `calculateEstimate`, saved-estimate validation and file compatibility. The browser and Node tests load this file directly. |
 | [Editable PDF handling](assets/estimate-pdf.js) | Creation and reopening of office work copies. The app bundles [pdf-lib 1.17.1](https://github.com/Hopding/pdf-lib/tree/v1.17.1) under the [MIT license](assets/pdf-lib-LICENSE.md). |
 | [Calculation tests](tests/estimate.test.cjs) · [Browser editing tests](tests/editing.browser.cjs) | Pricing, payment rounding, historical estimates and field-editing regressions. |
 | [Calculation audit](CALCULATION-AUDIT.md) | Worked examples, historical discrepancies and business assumptions to confirm against office records. |

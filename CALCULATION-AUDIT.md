@@ -1,5 +1,13 @@
 # TPI Costco Master Estimator calculation audit
 
+## November 21 review
+
+On the November schedule, a 96 × 25.5 inch run and a 36 × 28 inch waterfall leg use **24 SF** of installed stone. When only the 17 SF run needs removal, **Sync to Counter SF** now bills **$357** for stone demolition. The former sync included the new leg and billed **$504**. Reopening an estimate preserves its saved demolition quantity. The rep can select the pieces to remove and sync again.
+
+A 17 SF Tier 1 run with protection off and a $250 fixed discount totals **$2,052.36**. Changing the discount mode to percentage now requires a fresh entry. Previously the editor interpreted the same 250 as a percentage, capped it at 100%, and allowed a $0 quote.
+
+The [estimate model](assets/estimate-model.js) supplies both the browser and the Node tests. Its full calculation results matched the previous release in 3,744 comparisons spanning all 39 colors, both schedules, both add-on rate modes, both Shop Card rates and funding bases, three discount modes, and synced and overridden office totals.
+
 ## November 20 review
 
 Three **64.41 × 36 inch** Tier 2 pieces measure **48.3075 SF**. At $150/SF, the exact stone charge is $7,246.125. Rounding the payable line half-up gives **$7,246.13** and a **$7,587.57** member total. The previous subtotal and total were each one cent lower. Installed stone, shop labor and material costs now use decimal measurements through the final cent rounding. An independent 78,000-case comparison across all 39 colors and both pricing schedules matched the expected quote, payment, labor, material, revenue and profit amounts for the cases checked.

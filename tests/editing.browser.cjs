@@ -270,6 +270,58 @@ async function exerciseQuoteValidation(page) {
   }
 }
 
+async function exerciseDiscountUnitsAndDemo(page) {
+  await page.evaluate(() => { startNewEstimate(false); setViewMode('customer'); });
+  await page.getByRole('button', { name: '+ Counter Run', exact: true }).click();
+  await page.locator('#chkProtectionPlan').uncheck();
+  const mode = page.locator('#discountMode');
+  const amount = page.locator('#discountValue');
+  const total = page.locator('#custFinalTotalWithTax');
+  await mode.selectOption('fixed');
+  await amount.fill('250');
+  assert.equal(await total.textContent(), '$2,052.36');
+  for (const unit of ['percent', 'fixed']) {
+    await mode.selectOption(unit);
+    assert.equal(await amount.inputValue(), '');
+    assert.equal(await page.evaluate(() => latestCalc), null);
+    await page.evaluate(() => saveCurrentJob());
+    assert.equal(await page.evaluate(() => state.currentJobId), null);
+    await amount.fill('100');
+    assert.equal(await total.textContent(), unit === 'percent' ? '$0.00' : '$2,209.42');
+  }
+  await mode.selectOption('none');
+  await page.getByRole('button', { name: '+ Waterfall Leg', exact: true }).click();
+  const leg = page.getByRole('checkbox', { name: 'Include counter 2 in demolition sync' });
+  const demo = page.locator('#addonQty_demoStone');
+  const sync = page.locator('[data-addon-row]').filter({ has: demo }).getByText('Sync to Counter SF');
+  assert.equal(await leg.isChecked(), false);
+  await sync.click();
+  assert.equal(await demo.inputValue(), '17');
+  assert.deepEqual(await page.evaluate(() => [
+    latestCalc.billableStoneSf, latestCalc.activeAddonLines.find(line => line.name === 'Demo Stone').retail
+  ]), [24, 357]);
+  await leg.check();
+  await sync.click();
+  assert.equal(await demo.inputValue(), '24');
+  await leg.uncheck();
+  await page.evaluate(() => saveCurrentJob());
+  const id = await page.evaluate(() => state.currentJobId);
+  await page.reload();
+  await page.evaluate(id => loadJobById(id), id);
+  assert.equal(await leg.isChecked(), false);
+  assert.equal(await demo.inputValue(), '24'); // Only a deliberate sync changes a quoted amount.
+  const historical = await page.evaluate(() => captureCurrentJobSnapshot());
+  for (const piece of historical.counterPieces) delete piece.includeInDemo;
+  historical.projectName = 'Historical waterfall';
+  await page.locator('#estimateJsonInput').setInputFiles({ name: 'older.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ version: 'tpi-estimate-1', job: historical })) });
+  await page.waitForFunction(() => document.getElementById('projectName').value === 'Historical waterfall');
+  assert.equal(await leg.isChecked(), false);
+  assert.equal(await demo.inputValue(), '24');
+  await sync.click();
+  assert.equal(await demo.inputValue(), '17');
+}
+
 async function exerciseSavedJobs(page) {
   const jobs = await page.evaluate(() => buildSampleSavedJobs());
   const stored = () => page.evaluate(() => accessSavedJobs());
@@ -292,6 +344,9 @@ async function exerciseSavedJobs(page) {
   assert.match(await restore({ jobs: [renamed, { id: jobs[1].id }] }), /Backup job 2/i);
   assert.deepEqual(await stored(), []);
   assert.match(await restore({ jobs }), /Imported 2/);
+  const beforeDuplicate = await stored();
+  assert.match(await restore([renamed, jobs[1], jobs[0]]), /Backup job 3: Same job ID as backup job 1/i);
+  assert.deepEqual(await stored(), beforeDuplicate);
   assert.match(await restore([renamed]), /Imported 1/);
   assert.deepEqual((await stored()).map(j => j.projectName), [renamed.projectName, jobs[1].projectName]);
 
@@ -437,6 +492,7 @@ async function exerciseConflictingSaves(page) {
     await other.evaluate(id => loadJobById(id), id);
     await quantity.fill('3');
     await page.evaluate(() => saveCurrentJob());
+    await page.evaluate(() => openSavedJobsModal());
     await other.evaluate(() => saveCurrentJob());
     await dialog.getByRole('button', { name: 'Reload saved version' }).click();
     await other.waitForFunction(() => !document.getElementById('saveConflict').open);
@@ -456,7 +512,24 @@ async function exerciseConflictingSaves(page) {
     assert.equal((await stored()).projectName, 'Restored from backup');
     await dialog.getByRole('button', { name: 'Keep editing' }).click();
 
-    await page.evaluate(id => deleteSavedJob(id), id);
+    // The list in the first tab still predates the backup restore.
+    const staleCard = page.locator('[data-saved-job-card]').filter({ has: page.getByRole('heading', { name: 'Shared kitchen', exact: true }) });
+    await staleCard.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.waitForFunction(() => document.getElementById('toastText').textContent.includes('Review the refreshed saved job'));
+    assert.equal((await stored()).projectName, 'Restored from backup');
+    const refreshedCard = page.locator('[data-saved-job-card]').filter({ has: page.getByRole('heading', { name: 'Restored from backup', exact: true }) });
+    await other.evaluate(id => loadJobById(id), id);
+    await other.locator('#projectName').fill('Updated before duplicate');
+    await other.evaluate(() => saveCurrentJob());
+    await refreshedCard.getByRole('button', { name: 'Duplicate', exact: true }).click();
+    await page.waitForFunction(() => savedJobs.some(job => job.projectName === 'Updated before duplicate (Copy)'));
+    const freshCard = page.locator('[data-saved-job-card]').filter({ has: page.getByRole('heading', { name: 'Updated before duplicate', exact: true }) });
+    await freshCard.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.waitForFunction(id => !savedJobs.some(job => job.id === id), id);
+    // The second tab cannot resurrect the deleted source with a stale Duplicate action.
+    await other.evaluate(id => duplicateSavedJob(id), id);
+    assert.match(await other.locator('#toastText').textContent(), /job was deleted/i);
+    assert.equal(await page.evaluate(async () => (await accessSavedJobs()).filter(j => j.projectName === 'Updated before duplicate (Copy)').length), 1);
     await other.evaluate(() => saveCurrentJob());
     assert.ok(await dialog.isVisible());
     assert.equal(await dialog.getByRole('button', { name: 'Reload saved version' }).count(), 0);
@@ -477,6 +550,11 @@ async function exerciseLegacyStorage(browser, jobs) {
       if (legacy === 'unreadable') {
         assert.equal(await page.evaluate(() => state.currentJobId), null);
         assert.match(await page.locator('#toastText').textContent(), /Could not update saved jobs/);
+        await page.locator('#importJsonInput').setInputFiles({ name: 'valid-backup.json', mimeType: 'application/json',
+          buffer: Buffer.from(JSON.stringify({ jobs })) });
+        await page.waitForFunction(() => document.getElementById('toastText').textContent.includes('Imported 2'));
+        await page.reload();
+        assert.deepEqual(await page.evaluate(async () => (await accessSavedJobs()).map(job => job.id)), jobs.map(job => job.id));
       } else {
         await page.reload();
         const records = await page.evaluate(() => accessSavedJobs());
@@ -501,6 +579,7 @@ async function main() {
       await exerciseEditor(page);
       await exerciseBillingBoundaries(page);
       await exerciseQuoteValidation(page);
+      await exerciseDiscountUnitsAndDemo(page);
       await exerciseSavedJobs(page);
       await exerciseCustomQuote(page);
       await exerciseConflictingSaves(page);
